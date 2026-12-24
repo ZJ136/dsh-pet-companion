@@ -28,7 +28,7 @@
 >
 > 三者通过 DSH Host 的可选服务协作，可各自独立使用：没有匹配伴侣时桌宠不接管；回忆册不可用时伴侣仍能聊天；可以不安装桌宠，只使用伴侣面板与回忆册。完整组合时建议三个都启用，并让桌宠与伴侣档案使用同一 id（例如 `main`）。
 >
-> 当前配套验证版本：`dsh-pet-companion 0.4.14-companion.8` + `dsh-companion 0.5.1` + `dsh-memory-book 3.7.2`，运行于 DSH `0.4.0-alpha.1`。适配实现见 [COMPANION-ADAPTER.md](https://github.com/ZJ136/dsh-pet-companion/blob/main/dsh-pet/COMPANION-ADAPTER.md)。
+> 当前配套验证版本：`dsh-pet-companion 0.4.14-companion.8` + `dsh-companion 0.5.1` + `dsh-memory-book 3.7.3`，运行于 DSH `0.4.0-alpha.1`。适配实现见 [COMPANION-ADAPTER.md](https://github.com/ZJ136/dsh-pet-companion/blob/main/dsh-pet/COMPANION-ADAPTER.md)。
 
 一只住在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 里的桌面宠物：待机呼吸、随机动作（打瞌睡、玩魔方、吃火锅……）、左右转向、屏幕漫游、点击 Q 弹、拖拽甩抛反弹、右键菜单点播——一百余个透明动画随时无缝衔接；还能跟随 DSH 会话事件切换工作状态动画、按档位播放余额动画 + 头顶气泡、碎碎念与对话聊天、窗口失焦时弹系统通知。可多开同屏，能脱离浏览器住上**桌面**（透明置顶小窗），也能自己添加**全新宠物种类**（pet pack）。
 
