@@ -8,6 +8,7 @@ import { GOAL_UPDATE_TOOL, currentTaskFromTodo, goalUpdateAction, reduceWorkStat
 import { toolDetailFromEvent } from '../tool-detail.ts';
 import {
   agentErrorFrame,
+  isSideOriginSession,
   lastAssistantText,
   isCompletionTurnEnd,
   reduceNotifyFrame,
@@ -181,6 +182,9 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
     const dispose = ctx.on('session/event', (session: unknown, event: unknown) => {
       const type = (event as { type?: string } | null)?.type;
       if (!type) return;
+      // 面板/侧栏专用会话（origin=side）只属于它自己的界面：整段事件序列都不写
+      // 工作档位、不排完成判定、也不触碰其他会话的状态。普通会话与子代理沿用原路径。
+      if (isSideOriginSession(session)) return;
       const sessionId = String(
         (session as { id?: unknown; header?: { id?: unknown } } | null)?.header?.id ??
           (session as { id?: unknown } | null)?.id ??
@@ -344,13 +348,16 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
         if (frame) pushNotifyFrame(withSessionId(frame, sessionIdOf(session)));
       },
     );
-    // agent/error（agent-loop dispatch.emit）：无回合位置的生成失败；0.1.5 新增，
-    // 低版本 DSH 无此事件 = 少一条通知（turn/end error 分支已覆盖大部分失败场景），不报错。
-    // 两道门都管不到它：载荷只有 { turn, step, error }，不带会话标识，无从判定来源。
+    // agent/error（agent-loop dispatch.emit）：生成失败，0.1.5 新增；低版本 DSH
+    // 无此事件 = 少一条通知（turn/end error 分支已覆盖大部分失败场景），不报错。
+    // 当前 DSH 的载荷带 { agent, turn, step, error }；可按 agent.session.header.origin
+    // 静默面板专用线程。低版本若不带 agent，则保持放行，不改变普通会话的失败通知。
     const errorDispose = ctx.on(
       'agent/error',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- agent/error 载荷无公开类型，且低版本 DSH 可能不带 error 字段，只能 any 后按可选链取 payload?.error
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 载荷版本不同，按可选链读取；不得因字段缺失把通知整体打哑
       (payload: any) => {
+        const session = payload?.agent?.session ?? payload?.session;
+        if (isSideOriginSession(session)) return;
         pushNotifyFrame(agentErrorFrame(payload?.error));
       },
     );

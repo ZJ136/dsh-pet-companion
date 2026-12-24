@@ -35,12 +35,16 @@ const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolv
 function make(activity: unknown[] = [], silentEnabled = false) {
   const states = new Map<string, string>();
   const cleaned: string[] = [];
+  const frames: unknown[] = [];
+  const scheduled: Array<{ sessionId: string; event: unknown }> = [];
   let published = 0;
-  const handlers: Array<(session: unknown, event: unknown) => void> = [];
+  const handlers: Array<(...args: unknown[]) => void> = [];
+  const errorHandlers: Array<(...args: unknown[]) => void> = [];
   const cleanups: Array<() => void> = [];
   const ctx = {
-    on: (_name: string, handler: (session: unknown, event: unknown) => void) => {
-      handlers.push(handler);
+    on: (_name: string, handler: (...args: unknown[]) => void) => {
+      if (_name === 'session/event') handlers.push(handler);
+      if (_name === 'agent/error') errorHandlers.push(handler);
       return () => {};
     },
     effect: (fn: () => () => void) => {
@@ -70,8 +74,12 @@ function make(activity: unknown[] = [], silentEnabled = false) {
     publishWorkStatus: () => {
       published += 1;
     },
-    pushNotifyFrame: () => {},
-    scheduleCompletionNotify: () => {},
+    pushNotifyFrame: (frame: unknown) => {
+      frames.push(frame);
+    },
+    scheduleCompletionNotify: (sessionId: string, event: unknown) => {
+      scheduled.push({ sessionId, event });
+    },
     scheduleTerminalCleanup: (sessionId: string) => {
       cleaned.push(sessionId);
     },
@@ -83,16 +91,61 @@ function make(activity: unknown[] = [], silentEnabled = false) {
   const emit = (session: unknown, event: unknown): void => {
     for (const handler of handlers) handler(session, event);
   };
+  const emitAgentError = (payload: unknown): void => {
+    for (const handler of errorHandlers) handler(payload);
+  };
   return {
     states,
     cleaned,
+    frames,
+    scheduled,
     emit,
+    emitAgentError,
     cleanups,
     published: () => published,
   };
 }
 
 describe('工作状态监听的完成态闸门', () => {
+  test('面板专用日常对话（origin=side）：整轮事件既不写工作档位也不推通知', () => {
+    const h = make();
+    const side = { header: { id: 'companion-panel', origin: 'side' } };
+
+    h.emit(side, { type: 'turn/start', seq: 1 });
+    h.emit(side, userMessage('user', 2));
+    h.emit(side, { type: 'assistant/message', seq: 3, data: { message: { content: [{ type: 'text', text: '面板里的回复' }] } } });
+    h.emit(side, TOOL_RESULT);
+    h.emit(side, COMPLETED);
+
+    assert.equal(h.states.size, 0, '面板线程不进入桌宠工作状态');
+    assert.equal(h.published(), 0, '没有状态变化就不发布到桌宠');
+    assert.deepEqual(h.frames, [], '不直接推任何通知帧');
+    assert.deepEqual(h.scheduled, [], '不排活动门完成通知');
+    assert.deepEqual(h.cleaned, [], '不排终态清理');
+  });
+
+  test('面板专用会话的 agent/error 不弹；普通会话的生成失败仍弹', () => {
+    const h = make();
+
+    h.emitAgentError({ agent: { id: 'companion-panel', session: { header: { id: 'companion-panel', origin: 'side' } } }, turn: 1, step: 1, error: new Error('面板线程失败') });
+    assert.deepEqual(h.frames, [], '面板线程的失败不进入桌宠通知');
+
+    h.emitAgentError({ agent: { id: 'session-main', session: { header: { id: 'session-main' } } }, turn: 1, step: 1, error: new Error('主会话失败') });
+    assert.deepEqual(h.frames, [{ type: 'host/agent-error', message: '主会话失败' }], '普通会话的 agent/error 通知保持不变');
+  });
+
+  test('可见工作会话的同类事件仍会跟踪并进入完成通知判定', () => {
+    const h = make();
+    const work = { header: { id: 'session-work' } };
+
+    h.emit(work, userMessage('user', 1));
+    h.emit(work, TOOL_RESULT);
+    h.emit(work, COMPLETED);
+
+    assert.equal(h.states.has('session-work'), true, '普通工作会话照常写入工作档位');
+    assert.deepEqual(h.scheduled.map((item) => item.sessionId), ['session-work'], '普通工作会话仍会进入完成通知判定');
+  });
+
   test('子代理的普通事件照常写入，完成时不写 success 并清掉条目', () => {
     const h = make();
     const subagent = { header: { id: 'sub1', origin: 'subagent' } };

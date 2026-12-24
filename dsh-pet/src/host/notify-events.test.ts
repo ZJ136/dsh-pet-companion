@@ -15,6 +15,7 @@ import {
   hasBlockingActivity,
   type HostNotifyFrame,
   isCompletionTurnEnd,
+  isSideOriginSession,
   lastAssistantText,
   parseToolQuestions,
   reduceNotifyFrame,
@@ -152,6 +153,16 @@ describe('shouldNotifySession —— 会话门（issue #82）', () => {
       delegationDepth: 0,
     },
   };
+  const sideCompanion = {
+    id: 'fcc61770-26b2-4c8f-beac-d8319cc541de',
+    header: {
+      id: 'fcc61770-26b2-4c8f-beac-d8319cc541de',
+      cwd: 'D:\\Source\\windows\\Downloads\\pet',
+      isSeeded: false,
+      origin: 'side',
+      agentPreset: 'companion-main',
+    },
+  };
   const root = {
     id: 'session-d600d115-f8ed-4ee3-a70e-48c0d792e285',
     header: {
@@ -164,6 +175,13 @@ describe('shouldNotifySession —— 会话门（issue #82）', () => {
 
   test('子代理（origin=subagent）→ 不发', () => {
     assert.equal(shouldNotifySession(subagent), false);
+  });
+
+  test('面板专用日常对话（origin=side）→ 不发，且不被误判为子代理', () => {
+    assert.equal(isSideOriginSession(sideCompanion), true);
+    assert.equal(shouldNotifySession(sideCompanion), false);
+    assert.equal(isSideOriginSession(subagent), false);
+    assert.equal(isSideOriginSession(root), false);
   });
 
   test('origin 缺失但 delegationDepth>0（子代理被 fork 后）→ 不发', () => {
@@ -189,6 +207,9 @@ describe('shouldNotifySession —— 会话门（issue #82）', () => {
     assert.equal(shouldNotifySession({ header: null }), true);
     assert.equal(shouldNotifySession({ header: 'not-an-object' }), true);
     assert.equal(shouldNotifySession({ header: {} }), true);
+    assert.equal(isSideOriginSession(undefined), false);
+    assert.equal(isSideOriginSession({ header: null }), false);
+    assert.equal(isSideOriginSession({ header: 'not-an-object' }), false);
   });
 
   test('字段形状不对 → 放行（不把异常值当成子代理）', () => {

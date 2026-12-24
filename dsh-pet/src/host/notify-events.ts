@@ -16,6 +16,18 @@ export interface HostNotifyFrame {
   [key: string]: unknown;
 }
 
+/**
+ * DSH side-origin threads are auxiliary conversations owned by another surface:
+ * right-sidebar side chats and dsh-companion’s panel-only daily threads. They
+ * stay out of the sidebar and search, and must also stay out of the pet’s work
+ * status and completion notifications. Only an explicit header origin `side`
+ * matches; missing or malformed headers keep the existing fail-open behavior.
+ */
+export function isSideOriginSession(session: unknown): boolean {
+  const header = (session as NotifySessionLike | null)?.header;
+  return !!header && typeof header === 'object' && header.origin === 'side';
+}
+
 /** 会话参数（`ctx.on('session/event')` 第一个实参）里与本判定相关的字段，全部宽松读取。 */
 interface NotifySessionLike {
   id?: unknown;
@@ -25,8 +37,8 @@ interface NotifySessionLike {
 /**
  * 这条会话的事件该不该变成通知。
  *
- * 子代理（`origin === 'subagent'`）与更深层委派（`delegationDepth > 0`）一律不发：你等的是父对话，
- * 不是某一路子代理跑完（实测 3 个子代理会连弹 3 条「对话完成」）。
+ * 子代理（`origin === 'subagent'`）、更深层委派（`delegationDepth > 0`）与面板/侧栏专用会话
+ * （`origin === 'side'`，例如 dsh-companion 的日常对话）一律不发：你等的是主对话，不是后台辅助线程完成。
  * 判据必须是 `origin`，绝不能用 `parentSession`——后者的语义是「fork 自哪条会话」，普通 fork 也带
  * 它，用它判子代理会把主对话一起静音（官方 dsh-subagent 的归档准入是同一套判据）。
  * 判据不可用（session / header 缺失或形状不对）→ 放行：宿主换字段形状不该让通知整体失效。
@@ -34,7 +46,7 @@ interface NotifySessionLike {
 export function shouldNotifySession(session: unknown): boolean {
   const header = (session as NotifySessionLike | null)?.header;
   if (!header || typeof header !== 'object') return true;
-  if (header.origin === 'subagent') return false;
+  if (header.origin === 'subagent' || header.origin === 'side') return false;
   const depth = header.delegationDepth;
   if (typeof depth === 'number' && Number.isFinite(depth) && depth > 0) return false;
   return true;

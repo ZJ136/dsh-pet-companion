@@ -4,7 +4,7 @@
 
 ## 包身份与安装
 
-- package：`@local/dsh-pet-companion`，版本 `0.4.14-companion.6`，`engines.dsh: ^0.4.0-alpha.1`（`.1` 针对 0.3.0-rc.4，`.2`/`.3` 适配与修复 0.4，`.4` 完全由伴侣接管聊天与碎碎念，`.5` 固定软糯童声音色补丁的可重复构建，`.6` 协调记忆所有权、跳过无用召回并给桥接碎碎念加超时）
+- package：`@local/dsh-pet-companion`，版本 `0.4.14-companion.7`，`engines.dsh: ^0.4.0-alpha.1`（`.1` 针对 0.3.0-rc.4，`.2`/`.3` 适配与修复 0.4，`.4` 完全由伴侣接管聊天与碎碎念，`.5` 固定软糯童声音色补丁的可重复构建，`.6` 协调记忆所有权、跳过无用召回并给桥接碎碎念加超时，`.7` 让桌宠忽略伴侣面板专用线程）
 - patch row / client module id：`dsh-pet-companion` / `@local/dsh-pet-companion`
 - 与上游 `dsh-pet` **不要同时启用**：两者会竞争 `petApi7340` 和桌宠 helper。切换时先禁用旧项，再启用另一个。
 - 数据目录仍是 `$DSH_HOME/dsh-pet`，沿用现有的宠物配置、气泡和聊天记录。
@@ -21,6 +21,7 @@
 - dsh-pet 自己的本地聊天镜像/气泡/表情包/动作解析仍在 Host 和 Client 中。匹配 companion 时第三方 `recall` 不运行；落盘后仍调用已配置 provider 的 `capture`，并带上内部可选提示 `companionManagedMemory: true`。回忆册 provider 收到该提示时只记录 episode，不再重复抽取候选/显式记忆（伴侣自己的记忆工具与碎碎念回应捕获负责语义记忆）；不带提示的原生回合保持原行为。
 - 桥接使用已有的 companion allowlist，不新增工具、不扩大权限；`companion_manage` 仍不在 companion chat 中。
 
+- `.7`（通知隔离）：DSH 的 `origin: "side"` 会话用于侧栏侧聊和 companion 的面板专用日常对话。此前桌宠只过滤 `subagent`，仍会把这类隐藏线程当作普通会话写入工作档位并发送“对话完成”通知。现在 `shouldNotifySession` 排除 `side`，工作状态监听在入口整段忽略 `side` 事件，`agent/error` 也按 `agent.session.header.origin === "side"` 静默；普通顶层工作会话及真实子代理行为保持不变。目标测试 49 项通过；完整测试 3257 项通过、1 项跳过；typecheck、eslint 和重新构建通过。
 - `.6`（协调性修复）：companion 成功生成的回合带 `companionManagedMemory`，回忆册只保留 episode；同一句“我喜欢窗边的薄荷”从修复前 `pet:main` + `user` 两条同文候选变成仅一条 `user` 候选，同时保留关系事件与 episode。第三方召回在 companion 分流前不调用；companion whisper 增加 30 秒总超时/取消传播，桥接传 30 秒 signal，reasoning 模型不再被小额 maxTokens 截断。TypeScript、eslint、循环依赖检查和完整测试均通过（3253 项通过、1 项跳过）；伴侣 30 项、回忆册 67 项通过。
 - `.5`：`pnpm run bundle` 会在 tsdown 之后自动执行 `scripts/dsh-pet-soft-voice.mjs`，把「软糯童声」提供者重新注册到编译产物；此前一次 bundle 覆盖了该补丁，配置仍是 `soft/ruannuo` 但下拉里不再出现提供者。已恢复并在实机确认「软糯童声」及「软糯女孩 ✓」可见；`postbuild` 也挂了同一守卫，配置里的 `soft/*` 选择会被保留。
 - companion 0.4.0 验证（2026-12-24，DSH 0.4.0-alpha.1）：原版 dsh-pet 直接调用 `ctx.llm.stream` 发送图片；当前自定义 `token-… / deepseek-v4.1-flash-1214` 只声明 `[text]`，内置 `deepseek-account / deepseek-flash` 声明 `[text,image]`。用合成图经 companion 的真实 `visionModel` 路径验证：准确识别红圆、绿三角、蓝方块及 `VISION TEST 7Q`，约 2.6 秒；转录只显示主人原话、图片与识图模型标注，隐藏内部观察提示。现有伴侣 `main` 已选择该内置识图模型，人格、碎碎念配置和当前会话映射保持不变。临时测试数据已清理。\n- `.4`：桌宠发图片时不再绕回原生模型；全部会话生成由伴侣接管。伴侣会把过期前的主人回复绑定到对应碎碎念，保存为关系回忆，并只从主人回复中保守提取长期事实候选。宿主的 `/chat` 仍保留本地镜像用于兼容旧记录与删除管理，权威会话记录和统一查看入口在伴侣面板。
