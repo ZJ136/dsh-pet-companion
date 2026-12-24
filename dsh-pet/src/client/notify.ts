@@ -150,6 +150,18 @@ export function wireNotificationClick(n: Notification, sessionId?: string): void
   };
 }
 
+/**
+ * 构造系统通知选项。`silent: true` 关掉操作系统自带的提示音：桌宠的弹窗只负责视觉提醒，
+ * 声音由用户另行开启的语音播报负责，避免普通会话完成时反复「滴咚」。
+ * body / icon 只在有值时写入，保持与原先一致的可选字段语义。
+ */
+export function notificationOptions(body?: string, icon?: string): NotificationOptions {
+  const opts: NotificationOptions = { silent: true };
+  if (body) opts.body = clip(body);
+  if (icon) opts.icon = icon;
+  return opts;
+}
+
 /** 发一条系统通知；总开关关闭、环境不支持、未授权或本页正在看时静默跳过。
  * 日志只在门之后记录：被拦下的触发不产生「弹窗」日志。 */
 function toast(title: string, body?: string, icon?: string, sessionId?: string): void {
@@ -159,11 +171,9 @@ function toast(title: string, body?: string, icon?: string, sessionId?: string):
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   console.log('[dsh-pet] 【弹窗】' + title + (body ? '：' + body : ''));
   try {
-    const opts: NotificationOptions = {};
-    if (body) opts.body = clip(body);
-    if (icon) opts.icon = icon;
     // 点击行为与真实事件通知共用 wireNotificationClick；图标加载失败只降级为无图标，不会关闭弹窗。
-    const n = new Notification(title, opts);
+    // silent 在 notificationOptions 内固定开启：不播放 OS 提示音，弹窗与点击跳转不变。
+    const n = new Notification(title, notificationOptions(body, icon));
     wireNotificationClick(n, sessionId);
   } catch {
     /* 个别桌面壳在构造时抛错：忽略，不打断业务。 */

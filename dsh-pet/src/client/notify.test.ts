@@ -7,7 +7,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionTitleFrom, shouldRemind, type SessionNavigator } from './notify.ts';
+import { notificationOptions, sessionTitleFrom, shouldRemind, type SessionNavigator } from './notify.ts';
 
 /** 只实现命名能力的替身；跳转不参与本测试。 */
 const namedBy = (title: string): SessionNavigator => ({ openSession: () => {}, sessionTitle: () => title });
@@ -37,6 +37,14 @@ describe('sessionTitleFrom', () => {
       },
     };
     assert.equal(sessionTitleFrom(navigator, 's1'), undefined);
+  });
+});
+
+describe('notificationOptions —— 系统弹窗不播放提示音', () => {
+  test('始终设置 silent，可选正文与图标保持原样', () => {
+    assert.deepEqual(notificationOptions(), { silent: true });
+    assert.deepEqual(notificationOptions('任务完成', '/icon.png'), { silent: true, body: '任务完成', icon: '/icon.png' });
+    assert.equal(notificationOptions('', '').silent, true, '空正文和空图标也不能丢掉静音');
   });
 });
 

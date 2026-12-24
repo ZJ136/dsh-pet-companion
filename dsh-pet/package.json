@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-pet-companion",
-  "version": "0.4.14-companion.7",
+  "version": "0.4.14-companion.8",
   "description": "dsh-companion 适配分支（基于 dsh-pet 0.4.14）：桌宠与同名伴侣档案配套，文本/图片/碎碎念经 companion 生成，并可选接入 Memory Book 共享记忆。",
   "icon": "assets/logo.png",
   "keywords": [
