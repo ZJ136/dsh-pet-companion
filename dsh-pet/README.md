@@ -20,7 +20,7 @@
 
 三者通过 DSH Host 的可选服务协作，不是硬绑定：没有匹配伴侣时桌宠使用原生路径；回忆册不可用时伴侣仍可聊天；桌宠、伴侣、回忆册也都能单独安装。配套时让桌宠与伴侣档案使用同一 id（例如 `main`），推荐一起启用三者。
 
-已验证配套版本：`dsh-pet-companion 0.4.14-companion.8` + `dsh-companion 0.5.0` + `dsh-memory-book 3.7.2`，运行于 DSH `0.4.0-alpha.1`。实现边界与验证记录见 [COMPANION-ADAPTER.md](./COMPANION-ADAPTER.md)。
+已验证配套版本：`dsh-pet-companion 0.4.14-companion.8` + `dsh-companion 0.5.1` + `dsh-memory-book 3.7.2`，运行于 DSH `0.4.0-alpha.1`。实现边界与验证记录见 [COMPANION-ADAPTER.md](./COMPANION-ADAPTER.md)。
 
 ## dsh-companion 适配分支
 
